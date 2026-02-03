@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><% if (lang === 'en') { %>Account<% } else { %>Tài Khoản<% } %> - <%= siteName %></title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    import { getAuth, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+
+    // Firebase configuration
+    const firebaseConfig = {
+      apiKey: "<%= process.env.FIREBASE_API_KEY %>",
+      authDomain: "<%= process.env.FIREBASE_AUTH_DOMAIN %>",
+      projectId: "<%= process.env.FIREBASE_PROJECT_ID %>",
+      storageBucket: "<%= process.env.FIREBASE_STORAGE_BUCKET %>",
+      messagingSenderId: "<%= process.env.FIREBASE_MESSAGING_SENDER_ID %>",
+      appId: "<%= process.env.FIREBASE_APP_ID %>",
+      measurementId: "<%= process.env.FIREBASE_MEASUREMENT_ID %>"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    // Make auth available globally
+    window.firebaseAuth = auth;
+    window.firebaseSignIn = signInWithEmailAndPassword;
+    window.firebaseSignOut = signOut;
+    window.firebaseUpdatePassword = updatePassword;
+    window.firebaseReauthenticate = reauthenticateWithCredential;
+    window.EmailAuthProvider = EmailAuthProvider;
+  </script>
+  
+  <style>
+    .spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #3b82f6;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="bg-[#faf2e5] min-h-screen flex items-center justify-center p-4">
+  <div class="max-w-2xl w-full bg-white rounded-xl shadow-lg p-8">
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <div class="flex justify-center mb-4">
+        <img src="/images/vertical-logo-removebg.png" alt="<%= siteName %>" class="w-32 h-auto">
+      </div>
+      <h1 class="text-3xl font-bold text-gray-900 mb-2">
+        <% if (lang === 'en') { %>Account Management<% } else { %>Quản Lý Tài Khoản<% } %>
+      </h1>
+      <p class="text-gray-600">Verbum Dei - <% if (lang === 'en') { %>Daily Word of God<% } else { %>Lời Chúa Hằng Ngày<% } %></p>
+    </div>
+
+    <!-- Login Form -->
+    <div id="loginForm" class="space-y-4">
+      <p class="text-gray-700 mb-4">
+        <% if (lang === 'en') { %>Log in to view information and manage your account:<% } else { %>Đăng nhập để xem thông tin và quản lý tài khoản của bạn:<% } %>
+      </p>
+      
+      <div>
+        <label for="email" class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+        <input type="email" id="email" required
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+               placeholder="email@example.com">
+      </div>
+      
+      <div>
+        <label for="password" class="block text-sm font-medium text-gray-700 mb-2"><% if (lang === 'en') { %>Password<% } else { %>Mật khẩu<% } %></label>
+        <input type="password" id="password" required
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+               placeholder="<% if (lang === 'en') { %>Enter password<% } else { %>Nhập mật khẩu<% } %>">
+      </div>
+
+      <button onclick="handleLogin()" id="loginBtn"
+              class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 rounded-lg transition flex items-center justify-center">
+        <span id="loginBtnText"><% if (lang === 'en') { %>Login<% } else { %>Đăng nhập<% } %></span>
+        <div id="loginSpinner" class="spinner hidden ml-2"></div>
+      </button>
+
+      <div id="loginError" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded"></div>
+      
+      <div class="text-center mt-4">
+        <a href="/support" class="text-amber-600 hover:text-amber-700 text-sm">
+          ← <% if (lang === 'en') { %>Back to Support<% } else { %>Quay lại trang hỗ trợ<% } %>
+        </a>
+      </div>
+    </div>
+
+    <!-- Account Dashboard -->
+    <div id="accountDashboard" class="hidden space-y-6">
+      <!-- User Info Card -->
+      <div class="bg-gradient-to-r from-amber-50 to-amber-100 border border-amber-200 rounded-lg p-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+          <svg class="w-6 h-6 mr-2 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+          </svg>
+          <% if (lang === 'en') { %>Account Information<% } else { %>Thông Tin Tài Khoản<% } %>
+        </h2>
+        <div class="space-y-3">
+          <div class="flex items-center">
+            <span class="text-gray-600 w-32">Email:</span>
+            <span id="userEmail" class="font-mono text-gray-900"></span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-600 w-32">UID:</span>
+            <span id="userUid" class="font-mono text-sm text-gray-700"></span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-600 w-32"><% if (lang === 'en') { %>Created Date:<% } else { %>Ngày tạo:<% } %></span>
+            <span id="userCreated" class="text-gray-900"></span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-600 w-32"><% if (lang === 'en') { %>Last Login:<% } else { %>Đăng nhập lần cuối:<% } %></span>
+            <span id="userLastLogin" class="text-gray-900"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Change Password Section -->
+      <div class="border border-gray-200 rounded-lg p-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+          <svg class="w-6 h-6 mr-2 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+          </svg>
+          <% if (lang === 'en') { %>Change Password<% } else { %>Đổi Mật Khẩu<% } %>
+        </h2>
+        
+        <div id="changePasswordForm" class="space-y-4">
+          <div>
+            <label for="currentPassword" class="block text-sm font-medium text-gray-700 mb-2"><% if (lang === 'en') { %>Current Password<% } else { %>Mật khẩu hiện tại<% } %></label>
+            <input type="password" id="currentPassword" required
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                   placeholder="<% if (lang === 'en') { %>Enter current password<% } else { %>Nhập mật khẩu hiện tại<% } %>">
+          </div>
+          
+          <div>
+            <label for="newPassword" class="block text-sm font-medium text-gray-700 mb-2"><% if (lang === 'en') { %>New Password<% } else { %>Mật khẩu mới<% } %></label>
+            <input type="password" id="newPassword" required
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                   placeholder="<% if (lang === 'en') { %>Enter new password (min 6 chars)<% } else { %>Nhập mật khẩu mới (tối thiểu 6 ký tự)<% } %>">
+          </div>
+          
+          <div>
+            <label for="confirmPassword" class="block text-sm font-medium text-gray-700 mb-2"><% if (lang === 'en') { %>Confirm New Password<% } else { %>Xác nhận mật khẩu mới<% } %></label>
+            <input type="password" id="confirmPassword" required
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                   placeholder="<% if (lang === 'en') { %>Re-enter new password<% } else { %>Nhập lại mật khẩu mới<% } %>">
+          </div>
+
+          <button onclick="handleChangePassword()" id="changePasswordBtn"
+                  class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-lg transition flex items-center justify-center">
+            <span id="changePasswordBtnText"><% if (lang === 'en') { %>Change Password<% } else { %>Đổi mật khẩu<% } %></span>
+            <div id="changePasswordSpinner" class="spinner hidden ml-2"></div>
+          </button>
+
+          <div id="changePasswordError" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded"></div>
+          <div id="changePasswordSuccess" class="hidden bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded"></div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <a href="/delete-account" 
+           class="flex items-center justify-center bg-red-50 hover:bg-red-100 border-2 border-red-300 text-red-700 px-6 py-4 rounded-lg transition font-semibold">
+          <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
+          <% if (lang === 'en') { %>Delete Account<% } else { %>Xóa tài khoản<% } %>
+        </a>
+        
+        <button onclick="handleLogout()"
+                class="flex items-center justify-center bg-gray-100 hover:bg-gray-200 border-2 border-gray-300 text-gray-700 px-6 py-4 rounded-lg transition font-semibold">
+          <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+          </svg>
+          <% if (lang === 'en') { %>Logout<% } else { %>Đăng xuất<% } %>
+        </button>
+      </div>
+
+      <div class="text-center mt-4">
+        <a href="/" class="text-amber-600 hover:text-amber-700 text-sm">
+          ← <% if (lang === 'en') { %>Back to Home<% } else { %>Về trang chủ<% } %>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const lang = '<%= lang %>';
+    const translations = {
+      login: {
+        error: {
+          empty: lang === 'en' ? 'Please enter email and password' : 'Vui lòng nhập email và mật khẩu',
+          failed: lang === 'en' ? 'Login failed. Please check your email and password.' : 'Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.',
+          userNotFound: lang === 'en' ? 'Account not found with this email.' : 'Không tìm thấy tài khoản với email này.',
+          wrongPassword: lang === 'en' ? 'Incorrect password.' : 'Mật khẩu không chính xác.',
+          invalidEmail: lang === 'en' ? 'Invalid email.' : 'Email không hợp lệ.',
+          tooManyRequests: lang === 'en' ? 'Too many attempts. Please try again later.' : 'Quá nhiều lần thử. Vui lòng thử lại sau.'
+        },
+        button: {
+          loading: lang === 'en' ? 'Logging in...' : 'Đang đăng nhập...',
+          default: lang === 'en' ? 'Login' : 'Đăng nhập'
+        }
+      },
+      changePassword: {
+        error: {
+          empty: lang === 'en' ? 'Please fill in all fields' : 'Vui lòng điền đầy đủ thông tin',
+          tooShort: lang === 'en' ? 'New password must be at least 6 characters' : 'Mật khẩu mới phải có ít nhất 6 ký tự',
+          mismatch: lang === 'en' ? 'New password confirmation does not match' : 'Mật khẩu xác nhận không khớp',
+          failed: lang === 'en' ? 'Failed to change password. Please try again.' : 'Không thể đổi mật khẩu. Vui lòng thử lại.',
+          wrongPassword: lang === 'en' ? 'Incorrect current password.' : 'Mật khẩu hiện tại không chính xác.',
+          weakPassword: lang === 'en' ? 'New password is too weak.' : 'Mật khẩu mới quá yếu.',
+          sessionExpired: lang === 'en' ? 'Session expired. Please logout and login again.' : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng xuất và đăng nhập lại.'
+        },
+        success: lang === 'en' ? 'Password changed successfully!' : 'Đổi mật khẩu thành công!',
+        button: {
+          loading: lang === 'en' ? 'Changing...' : 'Đang đổi mật khẩu...',
+          default: lang === 'en' ? 'Change Password' : 'Đổi mật khẩu'
+        }
+      },
+      logout: {
+        failed: lang === 'en' ? 'Logout failed. Please try again.' : 'Không thể đăng xuất. Vui lòng thử lại.'
+      }
+    };
+
+    let currentUser = null;
+
+    // Handle login
+    async function handleLogin() {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const loginBtn = document.getElementById('loginBtn');
+      const loginBtnText = document.getElementById('loginBtnText');
+      const loginSpinner = document.getElementById('loginSpinner');
+      const loginError = document.getElementById('loginError');
+
+      if (!email || !password) {
+        showError(loginError, translations.login.error.empty);
+        return;
+      }
+
+      // Show loading
+      loginBtn.disabled = true;
+      loginBtnText.textContent = translations.login.button.loading;
+      loginSpinner.classList.remove('hidden');
+      loginError.classList.add('hidden');
+
+      try {
+        const userCredential = await window.firebaseSignIn(window.firebaseAuth, email, password);
+        currentUser = userCredential.user;
+        
+        // Show dashboard
+        showDashboard();
+      } catch (error) {
+        console.error('Login error:', error);
+        let errorMessage = translations.login.error.failed;
+        
+        if (error.code === 'auth/user-not-found') {
+          errorMessage = translations.login.error.userNotFound;
+        } else if (error.code === 'auth/wrong-password') {
+          errorMessage = translations.login.error.wrongPassword;
+        } else if (error.code === 'auth/invalid-email') {
+          errorMessage = translations.login.error.invalidEmail;
+        } else if (error.code === 'auth/too-many-requests') {
+          errorMessage = translations.login.error.tooManyRequests;
+        }
+        
+        showError(loginError, errorMessage);
+      } finally {
+        loginBtn.disabled = false;
+        loginBtnText.textContent = translations.login.button.default;
+        loginSpinner.classList.add('hidden');
+      }
+    }
+
+    // Show dashboard
+    function showDashboard() {
+      if (!currentUser) return;
+
+      // Update user info
+      document.getElementById('userEmail').textContent = currentUser.email;
+      document.getElementById('userUid').textContent = currentUser.uid;
+      document.getElementById('userCreated').textContent = new Date(currentUser.metadata.creationTime).toLocaleString('vi-VN');
+      document.getElementById('userLastLogin').textContent = new Date(currentUser.metadata.lastSignInTime).toLocaleString('vi-VN');
+
+      // Show dashboard, hide login
+      document.getElementById('loginForm').classList.add('hidden');
+      document.getElementById('accountDashboard').classList.remove('hidden');
+    }
+
+    // Handle change password
+    async function handleChangePassword() {
+      const currentPassword = document.getElementById('currentPassword').value;
+      const newPassword = document.getElementById('newPassword').value;
+      const confirmPassword = document.getElementById('confirmPassword').value;
+      const changePasswordBtn = document.getElementById('changePasswordBtn');
+      const changePasswordBtnText = document.getElementById('changePasswordBtnText');
+      const changePasswordSpinner = document.getElementById('changePasswordSpinner');
+      const changePasswordError = document.getElementById('changePasswordError');
+      const changePasswordSuccess = document.getElementById('changePasswordSuccess');
+
+      // Validation
+      if (!currentPassword || !newPassword || !confirmPassword) {
+        showError(changePasswordError, translations.changePassword.error.empty);
+        return;
+      }
+
+      if (newPassword.length < 6) {
+        showError(changePasswordError, translations.changePassword.error.tooShort);
+        return;
+      }
+
+      if (newPassword !== confirmPassword) {
+        showError(changePasswordError, translations.changePassword.error.mismatch);
+        return;
+      }
+
+      // Show loading
+      changePasswordBtn.disabled = true;
+      changePasswordBtnText.textContent = translations.changePassword.button.loading;
+      changePasswordSpinner.classList.remove('hidden');
+      changePasswordError.classList.add('hidden');
+      changePasswordSuccess.classList.add('hidden');
+
+      try {
+        // Reauthenticate user
+        const credential = window.EmailAuthProvider.credential(currentUser.email, currentPassword);
+        await window.firebaseReauthenticate(currentUser, credential);
+
+        // Update password
+        await window.firebaseUpdatePassword(currentUser, newPassword);
+
+        // Show success
+        changePasswordSuccess.textContent = translations.changePassword.success;
+        changePasswordSuccess.classList.remove('hidden');
+
+        // Clear form
+        document.getElementById('currentPassword').value = '';
+        document.getElementById('newPassword').value = '';
+        document.getElementById('confirmPassword').value = '';
+      } catch (error) {
+        console.error('Change password error:', error);
+        let errorMessage = translations.changePassword.error.failed;
+        
+        if (error.code === 'auth/wrong-password') {
+          errorMessage = translations.changePassword.error.wrongPassword;
+        } else if (error.code === 'auth/weak-password') {
+          errorMessage = translations.changePassword.error.weakPassword;
+        } else if (error.code === 'auth/requires-recent-login') {
+          errorMessage = translations.changePassword.error.sessionExpired;
+        }
+        
+        showError(changePasswordError, errorMessage);
+      } finally {
+        changePasswordBtn.disabled = false;
+        changePasswordBtnText.textContent = translations.changePassword.button.default;
+        changePasswordSpinner.classList.add('hidden');
+      }
+    }
+
+    // Handle logout
+    async function handleLogout() {
+      try {
+        await window.firebaseSignOut(window.firebaseAuth);
+        currentUser = null;
+        
+        // Reset to login form
+        document.getElementById('accountDashboard').classList.add('hidden');
+        document.getElementById('loginForm').classList.remove('hidden');
+        document.getElementById('email').value = '';
+        document.getElementById('password').value = '';
+      } catch (error) {
+        console.error('Logout error:', error);
+        alert(translations.logout.failed);
+      }
+    }
+
+    // Show error message
+    function showError(element, message) {
+      element.textContent = message;
+      element.classList.remove('hidden');
+    }
+
+    // Handle Enter key
+    document.getElementById('email')?.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') handleLogin();
+    });
+    
+    document.getElementById('password')?.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') handleLogin();
+    });
+  </script>
+</body>
+</html>

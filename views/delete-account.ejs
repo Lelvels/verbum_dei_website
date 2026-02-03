@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xóa Tài Khoản - <%= siteName %></title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    import { getAuth, signInWithEmailAndPassword, deleteUser, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+
+    // Firebase configuration
+    const firebaseConfig = {
+      apiKey: "<%= process.env.FIREBASE_API_KEY %>",
+      authDomain: "<%= process.env.FIREBASE_AUTH_DOMAIN %>",
+      projectId: "<%= process.env.FIREBASE_PROJECT_ID %>",
+      storageBucket: "<%= process.env.FIREBASE_STORAGE_BUCKET %>",
+      messagingSenderId: "<%= process.env.FIREBASE_MESSAGING_SENDER_ID %>",
+      appId: "<%= process.env.FIREBASE_APP_ID %>",
+      measurementId: "<%= process.env.FIREBASE_MEASUREMENT_ID %>"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    // Make auth available globally
+    window.firebaseAuth = auth;
+    window.firebaseSignIn = signInWithEmailAndPassword;
+    window.firebaseDeleteUser = deleteUser;
+    window.firebaseReauthenticate = reauthenticateWithCredential;
+    window.EmailAuthProvider = EmailAuthProvider;
+  </script>
+  
+  <style>
+    .spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #3b82f6;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4">
+  <div class="max-w-md w-full bg-white rounded-xl shadow-lg p-8">
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <div class="flex justify-center mb-4">
+        <img src="/images/vertical-logo-removebg.png" alt="<%= siteName %>" class="w-32 h-auto">
+      </div>
+      <h1 class="text-3xl font-bold text-gray-900 mb-2">
+        <% if (lang === 'en') { %>Delete Account<% } else { %>Xóa Tài Khoản<% } %>
+      </h1>
+      <p class="text-gray-600">Verbum Dei - <%= siteTagline %></p>
+    </div>
+
+    <!-- Warning Alert -->
+    <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded">
+      <div class="flex items-start">
+        <svg class="w-6 h-6 text-red-500 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+        </svg>
+        <div>
+          <h3 class="font-bold text-red-800 mb-1">
+            <% if (lang === 'en') { %>Important Warning<% } else { %>Cảnh báo quan trọng<% } %>
+          </h3>
+          <p class="text-sm text-red-700">
+            <% if (lang === 'en') { %>This action cannot be undone. All your data will be permanently deleted.<% } else { %>Hành động này không thể hoàn tác. Tất cả dữ liệu của bạn sẽ bị xóa vĩnh viễn.<% } %>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Login Form (Step 1) -->
+    <div id="loginForm" class="space-y-4">
+      <p class="text-gray-700 mb-4">Để xóa tài khoản, vui lòng đăng nhập để xác thực:</p>
+      
+      <div>
+        <label for="email" class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+        <input type="email" id="email" required
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+               placeholder="email@example.com">
+      </div>
+      
+      <div>
+        <label for="password" class="block text-sm font-medium text-gray-700 mb-2">Mật khẩu</label>
+        <input type="password" id="password" required
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+               placeholder="Nhập mật khẩu">
+      </div>
+
+      <button onclick="handleLogin()" id="loginBtn"
+              class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 rounded-lg transition flex items-center justify-center">
+        <span id="loginBtnText">Đăng nhập</span>
+        <div id="loginSpinner" class="spinner hidden ml-2"></div>
+      </button>
+
+      <div id="loginError" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded"></div>
+    </div>
+
+    <!-- Confirmation Form (Step 2) -->
+    <div id="confirmForm" class="hidden space-y-4">
+      <div class="bg-amber-50 border-l-4 border-amber-500 p-4 mb-4 rounded">
+        <p class="text-sm text-amber-700">
+          <strong>Đăng nhập thành công!</strong><br>
+          Email: <span id="userEmail" class="font-mono"></span>
+        </p>
+      </div>
+
+      <p class="text-gray-700 mb-4">Dữ liệu sau sẽ bị xóa vĩnh viễn:</p>
+      <ul class="list-disc list-inside text-gray-700 space-y-2 mb-6 text-sm">
+        <li>Thông tin tài khoản và hồ sơ cá nhân</li>
+        <li>Lịch sử đọc và bookmark</li>
+        <li>Ghi chú và highlight trong Kinh Thánh</li>
+        <li>Cài đặt và tùy chỉnh cá nhân</li>
+      </ul>
+
+      <div class="bg-gray-100 p-4 rounded-lg mb-4">
+        <label class="flex items-start cursor-pointer">
+          <input type="checkbox" id="confirmCheckbox" class="mt-1 mr-3">
+          <span class="text-sm text-gray-700">
+            Tôi hiểu rằng hành động này không thể hoàn tác và tất cả dữ liệu của tôi sẽ bị xóa vĩnh viễn.
+          </span>
+        </label>
+      </div>
+
+      <button onclick="handleDeleteAccount()" id="deleteBtn" disabled
+              class="w-full bg-red-600 hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition flex items-center justify-center">
+        <span id="deleteBtnText">Xóa tài khoản vĩnh viễn</span>
+        <div id="deleteSpinner" class="spinner hidden ml-2"></div>
+      </button>
+
+      <button onclick="handleCancel()"
+              class="w-full bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-3 rounded-lg transition">
+        Hủy bỏ
+      </button>
+
+      <div id="deleteError" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded"></div>
+    </div>
+
+    <!-- Success Message (Step 3) -->
+    <div id="successMessage" class="hidden text-center">
+      <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+        <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+        </svg>
+      </div>
+      <h2 class="text-2xl font-bold text-gray-900 mb-2">Tài khoản đã được xóa</h2>
+      <p class="text-gray-600 mb-6">Tài khoản của bạn đã được xóa thành công. Chúng tôi rất tiếc khi bạn rời đi.</p>
+      <a href="/" class="inline-block bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg transition">
+        Về trang chủ
+      </a>
+    </div>
+
+    <!-- Back to Support Link -->
+    <div class="mt-6 text-center">
+      <a href="/support" class="text-amber-600 hover:text-amber-700 text-sm">
+        ← Quay lại trang hỗ trợ
+      </a>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+
+    // Enable delete button when checkbox is checked
+    document.getElementById('confirmCheckbox')?.addEventListener('change', function(e) {
+      document.getElementById('deleteBtn').disabled = !e.target.checked;
+    });
+
+    // Handle login
+    async function handleLogin() {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const loginBtn = document.getElementById('loginBtn');
+      const loginBtnText = document.getElementById('loginBtnText');
+      const loginSpinner = document.getElementById('loginSpinner');
+      const loginError = document.getElementById('loginError');
+
+      if (!email || !password) {
+        showError(loginError, 'Vui lòng nhập email và mật khẩu');
+        return;
+      }
+
+      // Show loading
+      loginBtn.disabled = true;
+      loginBtnText.textContent = 'Đang đăng nhập...';
+      loginSpinner.classList.remove('hidden');
+      loginError.classList.add('hidden');
+
+      try {
+        const userCredential = await window.firebaseSignIn(window.firebaseAuth, email, password);
+        currentUser = userCredential.user;
+        
+        // Show confirmation form
+        document.getElementById('loginForm').classList.add('hidden');
+        document.getElementById('confirmForm').classList.remove('hidden');
+        document.getElementById('userEmail').textContent = currentUser.email;
+      } catch (error) {
+        console.error('Login error:', error);
+        let errorMessage = 'Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.';
+        
+        if (error.code === 'auth/user-not-found') {
+          errorMessage = 'Không tìm thấy tài khoản với email này.';
+        } else if (error.code === 'auth/wrong-password') {
+          errorMessage = 'Mật khẩu không chính xác.';
+        } else if (error.code === 'auth/invalid-email') {
+          errorMessage = 'Email không hợp lệ.';
+        } else if (error.code === 'auth/too-many-requests') {
+          errorMessage = 'Quá nhiều lần thử. Vui lòng thử lại sau.';
+        }
+        
+        showError(loginError, errorMessage);
+      } finally {
+        loginBtn.disabled = false;
+        loginBtnText.textContent = 'Đăng nhập';
+        loginSpinner.classList.add('hidden');
+      }
+    }
+
+    // Handle account deletion
+    async function handleDeleteAccount() {
+      if (!currentUser) {
+        alert('Vui lòng đăng nhập trước');
+        return;
+      }
+
+      const deleteBtn = document.getElementById('deleteBtn');
+      const deleteBtnText = document.getElementById('deleteBtnText');
+      const deleteSpinner = document.getElementById('deleteSpinner');
+      const deleteError = document.getElementById('deleteError');
+
+      // Final confirmation
+      if (!confirm('Bạn có chắc chắn muốn xóa tài khoản? Hành động này không thể hoàn tác!')) {
+        return;
+      }
+
+      // Show loading
+      deleteBtn.disabled = true;
+      deleteBtnText.textContent = 'Đang xóa tài khoản...';
+      deleteSpinner.classList.remove('hidden');
+      deleteError.classList.add('hidden');
+
+      try {
+        // Get Firebase ID token for authentication
+        const idToken = await currentUser.getIdToken();
+        
+        // Step 1: Delete user data from backend
+        const response = await fetch('<%= process.env.API_BASE_URL %>/auth/me', {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${idToken}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to delete account from backend');
+        }
+
+        // Step 2: Delete the Firebase authentication account
+        await window.firebaseDeleteUser(currentUser);
+        
+        // Show success message
+        document.getElementById('confirmForm').classList.add('hidden');
+        document.getElementById('successMessage').classList.remove('hidden');
+      } catch (error) {
+        console.error('Delete error:', error);
+        let errorMessage = 'Không thể xóa tài khoản. Vui lòng thử lại sau.';
+        
+        if (error.code === 'auth/requires-recent-login') {
+          errorMessage = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại và thử lại.';
+          // Reset to login form
+          setTimeout(() => {
+            handleCancel();
+          }, 3000);
+        } else if (error.message.includes('backend')) {
+          errorMessage = 'Không thể xóa dữ liệu tài khoản. Vui lòng thử lại sau.';
+        }
+        
+        showError(deleteError, errorMessage);
+      } finally {
+        deleteBtn.disabled = false;
+        deleteBtnText.textContent = 'Xóa tài khoản vĩnh viễn';
+        deleteSpinner.classList.add('hidden');
+      }
+    }
+
+    // Handle cancel
+    function handleCancel() {
+      document.getElementById('confirmForm').classList.add('hidden');
+      document.getElementById('loginForm').classList.remove('hidden');
+      document.getElementById('email').value = '';
+      document.getElementById('password').value = '';
+      document.getElementById('confirmCheckbox').checked = false;
+      currentUser = null;
+    }
+
+    // Show error message
+    function showError(element, message) {
+      element.textContent = message;
+      element.classList.remove('hidden');
+    }
+
+    // Handle Enter key
+    document.getElementById('email')?.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') handleLogin();
+    });
+    
+    document.getElementById('password')?.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') handleLogin();
+    });
+  </script>
+</body>
+</html>

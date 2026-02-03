@@ -1,0 +1,148 @@
+<%- include('partials/header') %>
+
+<main class="flex-grow bg-gray-50">
+  <div class="container mx-auto px-4 py-8">
+    <% if (error) { %>
+      <!-- Error State -->
+      <div class="max-w-2xl mx-auto text-center py-16">
+        <div class="bg-red-50 border-l-4 border-red-400 p-6 rounded-lg mb-6">
+          <div class="flex items-center justify-center mb-4">
+            <svg class="h-12 w-12 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <h1 class="text-2xl font-bold text-red-800 mb-2">Không tìm thấy bài viết</h1>
+          <p class="text-red-700"><%= error %></p>
+        </div>
+        <a href="/" class="inline-block bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg transition">
+          ← Quay về trang chủ
+        </a>
+      </div>
+    <% } else if (article) { %>
+      <!-- Article Content -->
+      <article class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden">
+        <!-- Back Button -->
+        <div class="px-6 pt-6">
+          <a href="/" class="inline-flex items-center text-amber-600 hover:text-amber-700 transition">
+            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+            </svg>
+            Quay lại
+          </a>
+        </div>
+        
+        <!-- Article Header -->
+        <header class="px-6 pt-6 pb-4">
+          <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-4"><%= article.title %></h1>
+          
+          <div class="flex flex-wrap items-center gap-4 text-sm text-gray-600">
+            <% if (article.created_at) { %>
+              <div class="flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <%= new Date(article.created_at).toLocaleDateString('vi-VN', { 
+                  year: 'numeric', 
+                  month: 'long', 
+                  day: 'numeric' 
+                }) %>
+              </div>
+            <% } %>
+            
+            <% if (article.view_count) { %>
+              <div class="flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                </svg>
+                <%= article.view_count.toLocaleString('vi-VN') %> lượt xem
+              </div>
+            <% } %>
+          </div>
+        </header>
+        
+        <!-- Featured Image -->
+        <% if (article.thumbnail_url) { %>
+          <div class="px-6 pb-6">
+            <img src="<%= article.thumbnail_url %>" alt="<%= article.title %>" 
+                 class="w-full rounded-lg shadow-md">
+          </div>
+        <% } %>
+        
+        <!-- Article Summary -->
+        <% if (article.summary) { %>
+          <div class="px-6 pb-4">
+            <div class="bg-amber-50 border-l-4 border-amber-400 p-4 rounded">
+              <p class="text-gray-700 italic"><%= article.summary %></p>
+            </div>
+          </div>
+        <% } %>
+        
+        <!-- Article Body -->
+        <div class="px-6 pb-8">
+          <div class="prose prose-lg max-w-none article-content">
+            <%- article.content || article.body || '<p>Nội dung đang được cập nhật...</p>' %>
+          </div>
+        </div>
+        
+        <!-- Article Footer -->
+        <footer class="px-6 pb-6 border-t border-gray-200 pt-6">
+          <div class="flex flex-wrap gap-2">
+            <% if (article.categories && article.categories.length > 0) { %>
+              <% article.categories.forEach(category => { %>
+                <span class="bg-amber-100 text-amber-800 text-sm px-3 py-1 rounded-full">
+                  <%= category.name %>
+                </span>
+              <% }); %>
+            <% } %>
+            
+            <% if (article.tags && article.tags.length > 0) { %>
+              <% article.tags.forEach(tag => { %>
+                <span class="bg-gray-100 text-gray-700 text-sm px-3 py-1 rounded-full">
+                  #<%= tag.name %>
+                </span>
+              <% }); %>
+            <% } %>
+          </div>
+        </footer>
+      </article>
+      
+      <!-- Related Articles -->
+      <% if (relatedArticles && relatedArticles.length > 0) { %>
+        <section class="max-w-4xl mx-auto mt-12">
+          <h2 class="text-2xl font-bold text-gray-800 mb-6">Bài viết liên quan</h2>
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <% relatedArticles.forEach(related => { %>
+              <article class="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-xl transition">
+                <a href="/article/<%= related.id %>">
+                  <% if (related.thumbnail_url) { %>
+                    <img src="<%= related.thumbnail_url %>" alt="<%= related.title %>" 
+                         class="w-full h-40 object-cover">
+                  <% } else { %>
+                    <div class="w-full h-40 bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center p-3">
+                      <img src="/images/vertical-logo-removebg.png" alt="<%= siteName %>" class="w-20 h-auto">
+                    </div>
+                  <% } %>
+                  
+                  <div class="p-4">
+                    <h3 class="font-bold text-gray-800 line-clamp-2 hover:text-amber-600 transition">
+                      <%= related.title %>
+                    </h3>
+                    <% if (related.created_at) { %>
+                      <p class="text-sm text-gray-500 mt-2">
+                        <%= new Date(related.created_at).toLocaleDateString('vi-VN') %>
+                      </p>
+                    <% } %>
+                  </div>
+                </a>
+              </article>
+            <% }); %>
+          </div>
+        </section>
+      <% } %>
+    <% } %>
+  </div>
+</main>
+
+<%- include('partials/footer') %>
